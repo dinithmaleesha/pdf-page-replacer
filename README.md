@@ -96,3 +96,7 @@ Dark theme. Monospace font. Lime green accents. Built to feel like a tool you'd 
 ## 📜 License
 
 Do whatever you want with it. It's vibes all the way down.
+
+---
+
+*Developed by [Claude](https://claude.ai) and someone with trust issues with online tools.*
