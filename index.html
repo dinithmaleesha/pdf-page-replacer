@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>PDF Last Page Replacer</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&display=swap');
+
+      :root {
+        --bg: #0d0d0f;
+        --surface: #141417;
+        --surface2: #1c1c21;
+        --border: #2a2a32;
+        --accent: #c8f542;
+        --accent2: #7b61ff;
+        --text: #e8e8ec;
+        --muted: #6b6b7a;
+        --danger: #ff5c5c;
+        --success: #42f5a8;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'DM Mono', monospace;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 0 1rem 5rem;
+      }
+
+      header {
+        width: 100%;
+        max-width: 920px;
+        padding: 3rem 0 2rem;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 2.5rem;
+      }
+
+      .badge {
+        display: inline-block;
+        background: var(--accent);
+        color: #000;
+        font-size: 0.6rem;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 3px 10px;
+        border-radius: 2px;
+        margin-bottom: 1rem;
+      }
+
+      h1 {
+        font-family: 'Fraunces', serif;
+        font-size: clamp(2rem, 5vw, 3rem);
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      h1 span { color: var(--accent); font-style: italic; }
+
+      .subtitle {
+        color: var(--muted);
+        font-size: 0.75rem;
+        margin-top: 0.75rem;
+        letter-spacing: 0.04em;
+      }
+
+      .upload-row {
+        width: 100%;
+        max-width: 920px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.4rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+        transition: border-color 0.25s;
+      }
+      .card.done { border-color: var(--accent); }
+
+      .card-header { display: flex; align-items: center; gap: 0.75rem; }
+
+      .step-num {
+        width: 26px; height: 26px;
+        border-radius: 50%;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        display: grid; place-items: center;
+        font-size: 0.68rem; color: var(--muted);
+        flex-shrink: 0; transition: all 0.25s;
+      }
+      .card.done .step-num { background: var(--accent); border-color: var(--accent); color: #000; }
+      .card-title { font-size: 0.76rem; font-weight: 500; letter-spacing: 0.04em; }
+      .card-desc  { font-size: 0.66rem; color: var(--muted); line-height: 1.5; }
+
+      .drop-zone {
+        border: 1.5px dashed var(--border);
+        border-radius: 8px;
+        padding: 1.4rem 1rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        position: relative;
+      }
+      .drop-zone:hover, .drop-zone.drag-over {
+        border-color: var(--accent2);
+        background: rgba(123,97,255,0.05);
+      }
+      .drop-zone input[type="file"] {
+        position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+      }
+      .drop-icon { font-size: 1.5rem; margin-bottom: 0.35rem; }
+      .drop-label { font-size: 0.67rem; color: var(--muted); line-height: 1.5; }
+      .drop-label strong { color: var(--accent); font-weight: 500; }
+
+      .file-chip {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: var(--surface2);
+        border: 1px solid rgba(66,245,168,0.2);
+        border-radius: 6px;
+        padding: 0.45rem 0.7rem;
+        font-size: 0.66rem; color: var(--success);
+      }
+      .file-chip-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .remove-btn { background:none; border:none; color:var(--danger); cursor:pointer; font-size:0.75rem; padding:0; line-height:1; flex-shrink:0; }
+
+      .page-row {
+        width: 100%; max-width: 920px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.2rem 1.5rem;
+        margin-bottom: 1.25rem;
+        display: none; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+      }
+      .page-row.visible { display: flex; }
+      .row-label { font-size: 0.68rem; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; }
+
+      input[type="number"], select {
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: 6px; color: var(--text);
+        font-family: 'DM Mono', monospace; font-size: 0.78rem;
+        padding: 0.4rem 0.7rem; outline: none; transition: border-color 0.2s;
+      }
+      input[type="number"] { width: 72px; }
+      input[type="number"]:focus, select:focus { border-color: var(--accent2); }
+      .hint { font-size: 0.63rem; color: var(--muted); }
+
+      /* ── Style Studio ── */
+      .studio {
+        width: 100%; max-width: 920px;
+        background: var(--surface);
+        border: 1px solid var(--accent2);
+        border-radius: 12px;
+        padding: 1.4rem;
+        margin-bottom: 1.25rem;
+        display: none; flex-direction: column; gap: 1.2rem;
+      }
+      .studio.visible { display: flex; }
+
+      .studio-header {
+        display: flex; align-items: center;
+        justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;
+      }
+      .studio-title { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent2); }
+
+      .auto-detect-btn {
+        background: rgba(123,97,255,0.15); border: 1px solid var(--accent2);
+        color: var(--accent2); border-radius: 6px;
+        padding: 0.35rem 0.85rem; font-family: 'DM Mono', monospace;
+        font-size: 0.65rem; letter-spacing: 0.06em; cursor: pointer; transition: all 0.2s;
+      }
+      .auto-detect-btn:hover { background: rgba(123,97,255,0.3); }
+
+      .studio-controls {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 1rem;
+      }
+
+      .ctrl-group { display: flex; flex-direction: column; gap: 0.45rem; }
+      .ctrl-label { font-size: 0.63rem; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase; }
+
+      .color-row { display: flex; align-items: center; gap: 0.6rem; }
+
+      .color-swatch-wrap {
+        position: relative; width: 34px; height: 34px;
+        border-radius: 6px; overflow: hidden;
+        border: 1px solid var(--border); cursor: pointer; flex-shrink: 0;
+      }
+      .color-swatch-wrap input[type="color"] {
+        position: absolute; inset: -6px;
+        width: calc(100% + 12px); height: calc(100% + 12px);
+        border: none; background: none; cursor: pointer; padding: 0;
+      }
+
+      .color-hex {
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: 6px; color: var(--text);
+        font-family: 'DM Mono', monospace; font-size: 0.72rem;
+        padding: 0.4rem 0.6rem; width: 90px; outline: none;
+      }
+      .color-hex:focus { border-color: var(--accent2); }
+
+      .fit-toggle { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+      .fit-btn {
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: 6px; color: var(--muted);
+        font-family: 'DM Mono', monospace; font-size: 0.64rem;
+        padding: 0.35rem 0.65rem; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+      }
+      .fit-btn.active { background: rgba(200,245,66,0.1); border-color: var(--accent); color: var(--accent); }
+
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 4px; border-radius: 2px;
+        background: var(--border); outline: none; cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 14px; height: 14px;
+        border-radius: 50%; background: var(--accent); cursor: pointer;
+      }
+
+      /* ── Preview ── */
+      .preview-wrap {
+        width: 100%; max-width: 920px;
+        display: none; gap: 1.25rem; margin-bottom: 1.25rem;
+      }
+      .preview-wrap.visible { display: grid; grid-template-columns: 1fr 1fr; }
+
+      .preview-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 1rem;
+      }
+      .preview-card-title {
+        font-size: 0.62rem; color: var(--muted);
+        letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 0.75rem;
+      }
+
+      .preview-canvas-wrap {
+        width: 100%; aspect-ratio: 0.707;
+        background: #1a1a1e;
+        border-radius: 6px; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid var(--border);
+      }
+      .preview-canvas-wrap canvas { max-width: 100%; max-height: 100%; display: block; }
+
+      .preview-placeholder { color: var(--muted); font-size: 0.65rem; text-align: center; padding: 1rem; }
+
+      /* ── Action ── */
+      .action-row {
+        width: 100%; max-width: 920px;
+        display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+      }
+
+      .process-btn {
+        background: var(--accent); color: #000; border: none;
+        border-radius: 8px; padding: 0.85rem 2rem;
+        font-family: 'DM Mono', monospace; font-size: 0.78rem; font-weight: 500;
+        letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s;
+        position: relative; overflow: hidden;
+      }
+      .process-btn:hover:not(:disabled) { background: #d9ff55; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(200,245,66,0.3); }
+      .process-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .process-btn.loading::after {
+        content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+        background: rgba(0,0,0,0.2); animation: lbar 1.2s ease-in-out infinite;
+      }
+      @keyframes lbar { 0%{transform:scaleX(0);transform-origin:left} 50%{transform:scaleX(.6);transform-origin:left} 100%{transform:scaleX(1);transform-origin:left} }
+
+      .download-btn {
+        display: none; background: var(--success); color: #000; border: none;
+        border-radius: 8px; padding: 0.85rem 2rem;
+        font-family: 'DM Mono', monospace; font-size: 0.78rem; font-weight: 500;
+        letter-spacing: 0.08em; cursor: pointer;
+        align-items: center; gap: 0.5rem; text-decoration: none; transition: all 0.2s;
+      }
+      .download-btn.visible { display: flex; }
+      .download-btn:hover { background: #5dffc0; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(66,245,168,0.3); }
+
+      .status-msg { font-size: 0.68rem; color: var(--muted); flex: 1; min-width: 180px; }
+      .status-msg.error   { color: var(--danger); }
+      .status-msg.success { color: var(--success); }
+
+      .log-panel {
+        width: 100%; max-width: 920px;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 1.2rem;
+        margin-top: 1.25rem; display: none;
+      }
+      .log-panel.visible { display: block; }
+      .log-title { font-size: 0.62rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.6rem; }
+      .log-entries { display: flex; flex-direction: column; gap: 0.3rem; }
+      .log-entry { font-size: 0.66rem; color: var(--muted); display: flex; gap: 0.7rem; padding: 0.28rem 0; border-bottom: 1px solid var(--border); }
+      .log-entry:last-child { border-bottom: none; }
+      .log-entry.ok .log-icon { color: var(--success); }
+      .log-entry.err .log-icon { color: var(--danger); }
+
+      @media (max-width: 600px) {
+        .upload-row, .preview-wrap.visible { grid-template-columns: 1fr; }
+        .studio-controls { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <header>
+      <div class="badge">PDF Tool</div>
+      <h1>Replace <span>Last Page</span><br/>with an Image</h1>
+      <p class="subtitle">// upload · match style · preview · generate</p>
+    </header>
+
+    <!-- Upload -->
+    <div class="upload-row">
+      <div class="card" id="card1">
+        <div class="card-header">
+          <div class="step-num" id="num1">01</div>
+          <span class="card-title">Upload PDF</span>
+        </div>
+        <p class="card-desc">The original multi-page PDF. The target page will be removed and replaced.</p>
+        <div class="drop-zone" id="pdfDrop">
+          <input type="file" id="pdfInput" accept=".pdf" />
+          <div class="drop-icon">📄</div>
+          <div class="drop-label"><strong>Click or drag</strong> a PDF here</div>
+        </div>
+        <div class="file-chip" id="pdfChip" style="display:none">
+          <span>📄</span>
+          <span class="file-chip-name" id="pdfName"></span>
+          <button class="remove-btn" onclick="clearPdf()">✕</button>
+        </div>
+      </div>
+
+      <div class="card" id="card2">
+        <div class="card-header">
+          <div class="step-num" id="num2">02</div>
+          <span class="card-title">Upload Replacement Image</span>
+        </div>
+        <p class="card-desc">The new page image. The Style Studio below will help it blend in with the PDF.</p>
+        <div class="drop-zone" id="imgDrop">
+          <input type="file" id="imgInput" accept="image/*" />
+          <div class="drop-icon">🖼️</div>
+          <div class="drop-label"><strong>Click or drag</strong> an image here</div>
+        </div>
+        <div class="file-chip" id="imgChip" style="display:none">
+          <span>🖼️</span>
+          <span class="file-chip-name" id="imgName"></span>
+          <button class="remove-btn" onclick="clearImg()">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page selector -->
+    <div class="page-row" id="pageRow">
+      <span class="row-label">REPLACE PAGE</span>
+      <input type="number" id="pageNum" min="1" value="15" />
+      <span class="hint" id="pageHint"></span>
+    </div>
+
+    <!-- Style Studio -->
+    <div class="studio" id="studio">
+      <div class="studio-header">
+        <span class="studio-title">🎨 Style Studio - Match Image to PDF</span>
+        <button class="auto-detect-btn" id="autoDetectBtn" onclick="autoDetectBg()">⚡ Auto-detect background from PDF</button>
+      </div>
+
+      <div class="studio-controls">
+        <!-- Background colour -->
+        <div class="ctrl-group">
+          <span class="ctrl-label">Page Background Colour</span>
+          <div class="color-row">
+            <div class="color-swatch-wrap" id="swatchWrap" style="background:#ffffff">
+              <input type="color" id="bgColor" value="#ffffff" oninput="onBgColorPicker(this.value)" />
+            </div>
+            <input type="text" class="color-hex" id="bgHex" value="#ffffff" placeholder="#ffffff" oninput="onBgHexInput(this.value)" maxlength="7" />
+            <span id="autoDetectHint" style="display:none;color:var(--success);font-size:0.6rem;white-space:nowrap;">✓ from PDF</span>
+          </div>
+        </div>
+
+        <!-- Fit mode -->
+        <div class="ctrl-group">
+          <span class="ctrl-label">Image Fit Mode</span>
+          <div class="fit-toggle">
+            <button class="fit-btn active" data-fit="contain" onclick="setFit('contain')">Fit</button>
+            <button class="fit-btn" data-fit="cover"   onclick="setFit('cover')">Fill</button>
+            <button class="fit-btn" data-fit="stretch" onclick="setFit('stretch')">Stretch</button>
+            <button class="fit-btn" data-fit="center"  onclick="setFit('center')">Center</button>
+          </div>
+          <span class="hint" id="fitHint" style="color:var(--muted)">Fit: keep aspect ratio, pad with background</span>
+        </div>
+
+        <!-- Padding -->
+        <div class="ctrl-group">
+          <span class="ctrl-label">Padding - <span id="paddingVal">0</span>%</span>
+          <input type="range" id="paddingSlider" min="0" max="20" value="0" step="1" oninput="onPaddingChange(this.value)" />
+        </div>
+
+        <!-- Brightness -->
+        <div class="ctrl-group">
+          <span class="ctrl-label">Brightness - <span id="brightnessVal">100</span>%</span>
+          <input type="range" id="brightnessSlider" min="50" max="150" value="100" step="1" oninput="onBrightnessChange(this.value)" />
+        </div>
+
+        <!-- Contrast -->
+        <div class="ctrl-group">
+          <span class="ctrl-label">Contrast - <span id="contrastVal">100</span>%</span>
+          <input type="range" id="contrastSlider" min="50" max="150" value="100" step="1" oninput="onContrastChange(this.value)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Side-by-side preview -->
+    <div class="preview-wrap" id="previewWrap">
+      <div class="preview-card">
+        <div class="preview-card-title">📄 PDF page (before)</div>
+        <div class="preview-canvas-wrap">
+          <canvas id="pdfPageCanvas" style="display:none"></canvas>
+          <div class="preview-placeholder" id="pdfPagePlaceholder">Upload a PDF to preview</div>
+        </div>
+      </div>
+      <div class="preview-card">
+        <div class="preview-card-title">✨ New page (live preview)</div>
+        <div class="preview-canvas-wrap">
+          <canvas id="compositeCanvas" style="display:none"></canvas>
+          <div class="preview-placeholder" id="compositePlaceholder">Upload an image to preview</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action -->
+    <div class="action-row">
+      <button class="process-btn" id="processBtn" disabled onclick="processFiles()">⚡ Generate PDF</button>
+      <a class="download-btn" id="downloadBtn" download="modified.pdf">↓ Download Modified PDF</a>
+      <span class="status-msg" id="statusMsg">Upload both files to get started.</span>
+    </div>
+
+    <!-- Log -->
+    <div class="log-panel" id="logPanel">
+      <div class="log-title">// processing log</div>
+      <div class="log-entries" id="logEntries"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <script>
+    const { PDFDocument } = PDFLib;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let pdfFile = null, imgFile = null, totalPages = 0;
+    let imgElement = null;
+    let pdfPageSize = { w: 595, h: 842 };
+
+    let settings = { bgColor: '#ffffff', fit: 'contain', padding: 0, brightness: 100, contrast: 100 };
+
+    const FIT_HINTS = {
+      contain: 'Fit: keep aspect ratio, pad with background',
+      cover:   'Fill: zoom to cover page, may crop edges',
+      stretch: 'Stretch: force image to fill exact page size',
+      center:  'Center: original size, centered on background',
+    };
+
+    // ── Drag & drop ──────────────────────────────────────────────────────────────
+    ['pdfDrop','imgDrop'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('dragover',  e => { e.preventDefault(); el.classList.add('drag-over'); });
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+      el.addEventListener('drop', e => {
+        e.preventDefault(); el.classList.remove('drag-over');
+        const f = e.dataTransfer.files[0]; if (!f) return;
+        id === 'pdfDrop' ? handlePdf(f) : handleImg(f);
+      });
+    });
+    document.getElementById('pdfInput').addEventListener('change', e => handlePdf(e.target.files[0]));
+    document.getElementById('imgInput').addEventListener('change', e => handleImg(e.target.files[0]));
+
+    // ── PDF ──────────────────────────────────────────────────────────────────────
+    async function handlePdf(file) {
+      if (!file || !file.name.toLowerCase().endsWith('.pdf')) return setStatus('Please upload a valid PDF file.', 'error');
+      pdfFile = file;
+      show('pdfChip'); hide('pdfDrop');
+      document.getElementById('pdfName').textContent = file.name;
+      markDone('card1','num1');
+
+      const ab  = await file.arrayBuffer();
+      const doc = await PDFDocument.load(ab);
+      totalPages = doc.getPageCount();
+
+      const pn = document.getElementById('pageNum');
+      pn.max = totalPages; pn.value = totalPages;
+      updatePageHint(totalPages);
+      document.getElementById('pageRow').classList.add('visible');
+
+      await renderPdfPage(ab, totalPages);
+      showStudioAndPreview();
+      setStatus(`PDF loaded - ${totalPages} pages.`);
+      checkReady();
+    }
+
+    async function handleImg(file) {
+      if (!file || !file.type.startsWith('image/')) return setStatus('Please upload a valid image file.', 'error');
+      imgFile = file;
+      show('imgChip'); hide('imgDrop');
+      document.getElementById('imgName').textContent = file.name;
+      markDone('card2','num2');
+
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        imgElement = img;
+        hide('compositePlaceholder');
+        renderComposite();
+        showStudioAndPreview();
+      };
+      img.src = url;
+      checkReady();
+    }
+
+    function showStudioAndPreview() {
+      document.getElementById('studio').classList.add('visible');
+      document.getElementById('previewWrap').classList.add('visible');
+    }
+
+    function clearPdf() {
+      pdfFile = null; totalPages = 0;
+      hide('pdfChip'); show('pdfDrop');
+      document.getElementById('pdfInput').value = '';
+      unmarkDone('card1','num1','01');
+      document.getElementById('pageRow').classList.remove('visible');
+      checkReady(); setStatus('Upload both files to get started.');
+    }
+    function clearImg() {
+      imgFile = null; imgElement = null;
+      hide('imgChip'); show('imgDrop');
+      document.getElementById('imgInput').value = '';
+      unmarkDone('card2','num2','02');
+      show('compositePlaceholder');
+      document.getElementById('compositeCanvas').style.display = 'none';
+      checkReady();
+    }
+
+    // ── Page selector ────────────────────────────────────────────────────────────
+    document.getElementById('pageNum').addEventListener('input', async function() {
+      let v = parseInt(this.value)||1;
+      v = Math.max(1, Math.min(totalPages||v, v));
+      this.value = v;
+      updatePageHint(v);
+      if (pdfFile) {
+        const ab = await pdfFile.arrayBuffer();
+        await renderPdfPage(ab, v);
+      }
+    });
+    function updatePageHint(v) {
+      document.getElementById('pageHint').textContent =
+        `of ${totalPages} pages${v === totalPages ? ' - last page' : ''}`;
+    }
+
+    // ── Render PDF page preview ──────────────────────────────────────────────────
+    async function renderPdfPage(ab, pageNum) {
+      try {
+        hide('pdfPagePlaceholder');
+        const pdfjs  = await pdfjsLib.getDocument({ data: ab }).promise;
+        const page   = await pdfjs.getPage(pageNum);
+        const vp     = page.getViewport({ scale: 1.5 });
+        const canvas = document.getElementById('pdfPageCanvas');
+        canvas.width = vp.width; canvas.height = vp.height;
+        canvas.style.display = 'block';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        const vpPts = page.getViewport({ scale: 1 });
+        pdfPageSize = { w: vpPts.width, h: vpPts.height };
+        renderComposite();
+      } catch(e) { console.warn('PDF preview error:', e); }
+    }
+
+    // ── Composite (new page) live preview ───────────────────────────────────────
+    function renderComposite() {
+      if (!imgElement) return;
+      const canvas = document.getElementById('compositeCanvas');
+      const ratio  = pdfPageSize.h / pdfPageSize.w;
+      const W = 400, H = Math.round(W * ratio);
+      canvas.width = W; canvas.height = H;
+      canvas.style.display = 'block';
+      drawComposed(canvas.getContext('2d'), W, H);
+    }
+
+    function drawComposed(ctx, W, H) {
+      ctx.fillStyle = settings.bgColor;
+      ctx.fillRect(0, 0, W, H);
+
+      if (!imgElement) return;
+      const iw = imgElement.naturalWidth, ih = imgElement.naturalHeight;
+      const pad = settings.padding / 100;
+      const px = W*pad, py = H*pad, aw = W-px*2, ah = H-py*2;
+
+      ctx.filter = `brightness(${settings.brightness}%) contrast(${settings.contrast}%)`;
+      placeImage(ctx, imgElement, iw, ih, px, py, aw, ah, settings.fit);
+      ctx.filter = 'none';
+    }
+
+    function placeImage(ctx, img, iw, ih, px, py, aw, ah, fit) {
+      let dx, dy, dw, dh;
+      if (fit === 'contain') {
+        const s = Math.min(aw/iw, ah/ih);
+        dw=iw*s; dh=ih*s; dx=px+(aw-dw)/2; dy=py+(ah-dh)/2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+      } else if (fit === 'cover') {
+        const s = Math.max(aw/iw, ah/ih);
+        dw=iw*s; dh=ih*s; dx=px+(aw-dw)/2; dy=py+(ah-dh)/2;
+        ctx.save(); ctx.rect(px,py,aw,ah); ctx.clip();
+        ctx.drawImage(img, dx, dy, dw, dh); ctx.restore();
+      } else if (fit === 'stretch') {
+        ctx.drawImage(img, px, py, aw, ah);
+      } else if (fit === 'center') {
+        const s = Math.min(1, Math.min(aw/iw, ah/ih));
+        dw=iw*s; dh=ih*s; dx=px+(aw-dw)/2; dy=py+(ah-dh)/2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+    }
+
+    // ── Auto-detect background ───────────────────────────────────────────────────
+    async function autoDetectBg() {
+      if (!pdfFile) return setStatus('Upload a PDF first.', 'error');
+      const btn = document.getElementById('autoDetectBtn');
+      btn.textContent = '⏳ Detecting…'; btn.disabled = true;
+      try {
+        const ab    = await pdfFile.arrayBuffer();
+        const pdfjs = await pdfjsLib.getDocument({ data: ab }).promise;
+        const tgt   = parseInt(document.getElementById('pageNum').value)||totalPages;
+        // Sample the page BEFORE the target for reference style
+        const refNum = Math.max(1, tgt - 1);
+        const page  = await pdfjs.getPage(refNum);
+        const vp    = page.getViewport({ scale: 0.4 });
+        const off   = document.createElement('canvas');
+        off.width   = vp.width; off.height = vp.height;
+        await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+
+        const hex = sampleBackground(off);
+        applyBgColor(hex);
+        show('autoDetectHint');
+        renderComposite();
+        setStatus(`Background auto-detected: ${hex}`, 'success');
+      } catch(e) {
+        setStatus('Could not auto-detect background.', 'error');
+      } finally {
+        btn.textContent = '⚡ Auto-detect background from PDF';
+        btn.disabled = false;
+      }
+    }
+
+    function sampleBackground(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const pts = [[4,4],[w-4,4],[4,h-4],[w-4,h-4],[w>>1,4],[4,h>>1],[w-4,h>>1],[w>>1,h-4]];
+      let r=0,g=0,b=0;
+      for (const [x,y] of pts) {
+        const d = ctx.getImageData(Math.min(x,w-1), Math.min(y,h-1), 1, 1).data;
+        r+=d[0]; g+=d[1]; b+=d[2];
+      }
+      const n = pts.length;
+      return '#'+[r,g,b].map(v=>Math.round(v/n).toString(16).padStart(2,'0')).join('');
+    }
+
+    function applyBgColor(hex) {
+      settings.bgColor = hex;
+      document.getElementById('bgColor').value = hex;
+      document.getElementById('bgHex').value   = hex;
+      document.getElementById('swatchWrap').style.background = hex;
+    }
+
+    // ── Studio controls ──────────────────────────────────────────────────────────
+    function onBgColorPicker(val) {
+      settings.bgColor = val;
+      document.getElementById('bgHex').value = val;
+      document.getElementById('swatchWrap').style.background = val;
+      hide('autoDetectHint');
+      renderComposite();
+    }
+    function onBgHexInput(val) {
+      if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+        applyBgColor(val); renderComposite();
+      }
+    }
+    function setFit(mode) {
+      settings.fit = mode;
+      document.querySelectorAll('.fit-btn').forEach(b => b.classList.toggle('active', b.dataset.fit === mode));
+      document.getElementById('fitHint').textContent = FIT_HINTS[mode];
+      renderComposite();
+    }
+    function onPaddingChange(v) {
+      settings.padding = parseInt(v);
+      document.getElementById('paddingVal').textContent = v;
+      renderComposite();
+    }
+    function onBrightnessChange(v) {
+      settings.brightness = parseInt(v);
+      document.getElementById('brightnessVal').textContent = v;
+      renderComposite();
+    }
+    function onContrastChange(v) {
+      settings.contrast = parseInt(v);
+      document.getElementById('contrastVal').textContent = v;
+      renderComposite();
+    }
+
+    // ── Ready ────────────────────────────────────────────────────────────────────
+    function checkReady() {
+      document.getElementById('processBtn').disabled = !(pdfFile && imgFile);
+      if (pdfFile && imgFile) setStatus('Ready! Click "Generate PDF" to process.');
+    }
+
+    // ── Core: build final PDF ────────────────────────────────────────────────────
+    async function processFiles() {
+      if (!pdfFile || !imgFile) return;
+      const btn   = document.getElementById('processBtn');
+      const dlBtn = document.getElementById('downloadBtn');
+      btn.disabled=true; btn.classList.add('loading'); btn.textContent='⏳ Processing…';
+      dlBtn.classList.remove('visible');
+      clearLog(); setStatus('Processing…');
+
+      const targetPage = parseInt(document.getElementById('pageNum').value);
+
+      try {
+        log(`Loading PDF: ${pdfFile.name}`);
+        const pdfBytes = await pdfFile.arrayBuffer();
+        const pdfDoc   = await PDFDocument.load(pdfBytes);
+        const pageCount = pdfDoc.getPageCount();
+        log(`PDF loaded - ${pageCount} pages`);
+
+        if (targetPage < 1 || targetPage > pageCount) throw new Error(`Page ${targetPage} doesn't exist`);
+
+        log(`Removing page ${targetPage}…`);
+        pdfDoc.removePage(targetPage - 1);
+        log(`Page removed - ${pdfDoc.getPageCount()} remaining`);
+
+        const refIdx  = Math.min(targetPage - 2, pdfDoc.getPageCount() - 1);
+        const refPage = pdfDoc.getPage(Math.max(refIdx, 0));
+        const { width: pgW, height: pgH } = refPage.getSize();
+        log(`Page size: ${Math.round(pgW)} × ${Math.round(pgH)} pts`);
+
+        log('Compositing image with style settings…');
+        const composedPng = await buildComposedPage(pgW, pgH);
+        log('Composite rendered successfully');
+
+        const embeddedImg = await pdfDoc.embedPng(composedPng);
+        log('Image embedded into PDF');
+
+        const newPage = pdfDoc.insertPage(targetPage - 1, [pgW, pgH]);
+        newPage.drawImage(embeddedImg, { x:0, y:0, width:pgW, height:pgH });
+        log('New page inserted');
+
+        log('Saving PDF…');
+        const outBytes = await pdfDoc.save();
+        log(`Done - ${pdfDoc.getPageCount()} pages, ${(outBytes.byteLength/1024).toFixed(1)} KB`);
+
+        const blob = new Blob([outBytes], { type: 'application/pdf' });
+        const url  = URL.createObjectURL(blob);
+        dlBtn.href = url;
+        dlBtn.download = pdfFile.name.replace(/\.pdf$/i,'') + '_modified.pdf';
+        dlBtn.classList.add('visible');
+        setStatus(`✓ PDF generated - ${pdfDoc.getPageCount()} pages.`, 'success');
+
+      } catch(err) {
+        log(`Error: ${err.message}`, false);
+        setStatus(`Error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled=false; btn.classList.remove('loading');
+        btn.textContent='⚡ Generate PDF'; checkReady();
+      }
+    }
+
+    async function buildComposedPage(pgW, pgH) {
+      const scale = 2;
+      const W = Math.round(pgW * scale), H = Math.round(pgH * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      drawComposed(ctx, W, H);
+      const dataUrl = canvas.toDataURL('image/png');
+      const resp    = await fetch(dataUrl);
+      return await resp.arrayBuffer();
+    }
+
+    // ── UI helpers ───────────────────────────────────────────────────────────────
+    function show(id, display='block') { document.getElementById(id).style.display = display; }
+    function hide(id) { document.getElementById(id).style.display = 'none'; }
+    function markDone(cid, nid) { document.getElementById(cid).className='card done'; document.getElementById(nid).textContent='✓'; }
+    function unmarkDone(cid, nid, label) { document.getElementById(cid).className='card'; document.getElementById(nid).textContent=label; }
+    function setStatus(msg, type='') {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.className = 'status-msg'+(type?' '+type:'');
+    }
+    function log(msg, ok=true) {
+      document.getElementById('logPanel').classList.add('visible');
+      const el = document.createElement('div');
+      el.className = 'log-entry '+(ok?'ok':'err');
+      el.innerHTML = `<span class="log-icon">${ok?'✓':'✗'}</span><span>${msg}</span>`;
+      document.getElementById('logEntries').appendChild(el);
+    }
+    function clearLog() {
+      document.getElementById('logEntries').innerHTML = '';
+      document.getElementById('logPanel').classList.remove('visible');
+    }
+    </script>
+  </body>
+</html>
